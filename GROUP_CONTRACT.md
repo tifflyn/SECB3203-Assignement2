@@ -6,18 +6,20 @@ Complete this file in the first week, commit it, and do not delete the headings.
 
 ## 1. Group and members
 
-- Group ID: <for example G07>
-- Member 1: <full name>, <matric number>, <role for the first two weeks>
-- Member 2: <full name>, <matric number>, <role for the first two weeks>
-- Member 3: <full name>, <matric number>, <role for the first two weeks>
-- Member 4: <full name>, <matric number>, <role for the first two weeks>
+- Group ID: G04
+- Member 1: Tey Xin Yi, A24CS0201, Coordinator (repository setup, task tracking, and Cleaning & Dataset Core Lead)
+- Member 2: <full name>, <matric number>, Reviewer (code review, shared AI_USE_LOG.md, and Metadata & Summaries Lead)
+- Member 3: <full name>, <matric number>, Tester (pytest/ruff verification and NumPy Normalisation Lead)
+- Member 4: <full name>, <matric number>, Analyst (pipeline/results verification, README, and Ranking & Export Lead)
 
 ## 2. Roles
 
 Suggested roles: coordinator (keeps the plan and the issue list), analyst (docs/interpretation.md and the
 checks of the results), implementer (src/a2_expression.py), tester (tests and ruff), reviewer (reads every change
 before it is merged). Everybody writes code and everybody commits. Roles rotate after the first
-two weeks. <Write how and when your group rotates the roles.>
+two weeks. 
+
+After the first two weeks, roles rotate cyclically by one step (Coordinator → Reviewer → Tester → Analyst → Coordinator) so every member gets experience reviewing PRs, running tests/linting, and verifying the final results and interpretation before submission.
 
 ## 3. How we make decisions
 
