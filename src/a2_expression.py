@@ -230,7 +230,24 @@ class ExpressionDataset:
             ValueError: if metadata has no 'sample' column, repeats a sample id, or lacks a
                 sample of the dataset.
         """
-        raise NotImplementedError("TODO: implement with_metadata")
+        if not isinstance(metadata, pd.DataFrame):
+            raise TypeError("metadata must be a pandas DataFrame")
+        if "sample" not in metadata.columns:
+            raise ValueError("metadata must contain a 'sample' column")
+        if metadata["sample"].isna().any():
+            raise ValueError("metadata 'sample' must not contain missing values")
+        if metadata["sample"].duplicated().anny():
+            raise ValueError("metadata must not contain duplicate sample ids")
+
+        dataset_samples= self._table["sample"]
+        meta_samples= set(metadata["sample"])
+        if not set(dataset_samples.issubset(meta_samples)):
+            raise ValueError("metadata is missing one or more sample ids from the dataset")
+
+        filtered_meta= metadata[metadata["sample"].isin(dataset_samples)].copy(deep=True)
+        return pd.merge(
+            self.table, filtered_meta, on="sample", how="left", validate="on_to_one"
+        )
 
     def group_summary(
         self, by: str = "condition", metadata: pd.DataFrame | None = None
@@ -243,7 +260,32 @@ class ExpressionDataset:
         Raises:
             ValueError: if `by` cannot be found.
         """
-        raise NotImplementedError("TODO: implement group_summary")
+        if by in self._table.columns:
+            merged= self.table
+        elif metadata is not None:
+            merged= self.with_metadata(metadata)
+            if by not in merged.columns:
+                raise ValueError(f"column {by!r} not found in expression table or metadata")
+        else:
+                raise ValueError(f"column {by!r} not found in expression table and no metadata provided")
+
+        groups= sorted(merged[by].unique())
+        rows: list[dict]= []
+
+        for grp in groups:
+            subset= merged[merged[by] == grp]
+            row: dict= {by: grp}
+            for gene in self._genes:
+                vals= subset[gene].to_numpy(dtype=float)
+                row[f"{gene}_mean"]= float(np.mean(vals))
+                row[f"{gene}_std"]= float(np.std(vals, ddof=1)) if len(vals) > 1 else np.nan
+            rows.append(row)
+
+        columns= [by]
+        for gene in self._genes:
+            columns.extend([f"{gene}_mean", f"{gene}_std", f"{gene}_count"])
+        
+        return pd.DataFrame(rows, columns= columns)
 
     def rank_genes(self, top_n: int | None = None) -> pd.DataFrame:
         """Rank genes by |Welch t| (treated versus control), largest first, ties by gene name.
@@ -261,7 +303,10 @@ class ExpressionDataset:
 
     def to_csv(self, path) -> Path:
         """Write the table to a CSV file (no index column); parent folders are created."""
-        raise NotImplementedError("TODO: implement to_csv")
+        out_path= Path(path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        self._table.to_csv(out_path, index=False)
+        return out_path
 
 
 def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
