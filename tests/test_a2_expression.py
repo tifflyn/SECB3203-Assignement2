@@ -205,3 +205,76 @@ def test_from_raw_cleans_group_dataset():
     assert len(ds) == 39
     assert ds.genes == ["gene_A", "gene_B", "gene_C", "gene_D"]
     assert ds.matrix().shape == (4, 39)
+
+# ---------------------------------------------------------------------------
+# Member 2 Codes
+# ---------------------------------------------------------------------------
+from src.a2_expression import ExpressionDataset, clean_expression
+
+
+def _member1_valid_table() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "sample": ["S1", "S2", "S3"],
+            "condition": ["control", "treated", "control"],
+            "gene_A": [10.0, 20.0, 30.0],
+            "gene_B": [1.0, 2.0, 3.0],
+        }
+    )
+
+
+def test_constructor_type_and_value_errors():
+    with pytest.raises(TypeError):
+        ExpressionDataset("not_a_dataframe")  # type: ignore[arg-type]
+
+    bad_condition = _member1_valid_table()
+    bad_condition.loc[0, "condition"] = "invalid_cond"
+    with pytest.raises(ValueError):
+        ExpressionDataset(bad_condition, scale="raw")
+
+    negative_raw = _member1_valid_table()
+    negative_raw.loc[1, "gene_A"] = -5.0
+    with pytest.raises(ValueError):
+        ExpressionDataset(negative_raw, scale="raw")
+
+    missing_val = _member1_valid_table()
+    missing_val.loc[0, "gene_B"] = float("nan")
+    with pytest.raises(ValueError):
+        ExpressionDataset(missing_val, scale="raw")
+
+
+def test_dataset_copies_in_and_out_without_mutating_input():
+    raw_input = _member1_valid_table()
+    snapshot = raw_input.copy(deep=True)
+
+    ds = ExpressionDataset(raw_input, scale="raw")
+    raw_input.loc[0, "gene_A"] = 999_999.0
+    assert ds.table.loc[0, "gene_A"] == pytest.approx(10.0)
+
+    out_table = ds.table
+    out_table.loc[0, "gene_A"] = -123.0
+    assert ds.table.loc[0, "gene_A"] == pytest.approx(10.0)
+
+    mat = ds.matrix()
+    mat[0, 0] = -999.0
+    assert ds.matrix()[0, 0] == pytest.approx(10.0)
+    assert raw_input.equals(snapshot) is False
+
+
+def test_clean_expression_does_not_mutate_raw():
+    dirty = pd.DataFrame(
+        {
+            "sample": [" s1 ", "S1", "s2"],
+            "condition": ["CONTROL", "control", "Treated "],
+            "gene_A": ["10", "NA", "20"],
+            "gene_B": ["5", "6", "7"],
+        }
+    )
+    before = dirty.copy(deep=True)
+
+    cleaned, log = clean_expression(dirty)
+
+    assert dirty.equals(before)
+    assert log["rows_in"] == 3
+    assert log["duplicates_removed"] == 1
+    assert list(cleaned["sample"]) == ["S1", "S2"]
