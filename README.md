@@ -6,7 +6,10 @@
 ## Group
 
 - Group ID: G04
-- Members: Tey Xin Yi (A24CS0201), <full name (matric)>, <full name (matric)>
+- Member 1: Tey Xin Yi, A24CS0201, Coordinator (repository setup, task tracking, and Cleaning & Dataset Core Lead)
+- Member 2: <full name>, <matric number>, Reviewer (code review, shared AI_USE_LOG.md, and Metadata & Summaries Lead)
+- Member 3: <full name>, <matric number>, Tester (pytest/ruff verification and NumPy Normalisation Lead)
+- Member 4: ZARIFF BIN MOHAMMAD AZAM, A24CS0217, Analyst (pipeline/results verification, README, and Ranking & Export Lead)
 
 ## What this project does
 
@@ -66,6 +69,7 @@ which parts use NumPy and which use pandas.>
 
 ## Results and interpretation
 
+From our design, the results are logged in docs/interpretation.md. 
 <Link to docs/interpretation.md and give the top gene of your counts ranking in one sentence.>
 
 ## Limitations
@@ -76,8 +80,12 @@ which parts use NumPy and which use pandas.>
 
 | Member | Main contributions | Commits |
 |---|---|---|
-| <name> | <files or methods> | <number> |
+| TEY XIN YI | gene_colums(df), clean_expression(raw), ExpressionDataset constructor | X |
+| NAJIHAH KHAN | with_metadata(metadata), group_summary(by, metadata), to_csv(path) | X |
+| DASNEEM BANU | counts_to_dataset(counts), cpm(), log2(pseudocount), zscore(), filter_genes(min_cpm, min_samples) | X |
+| ZARIFF AZAM | rank_genes(top_n), export_ranking(ranking, path, decimals) | X |
 
 ## AI use
 
-<One sentence: see AI_USE_LOG.md. Say what AI was used for and how you checked it.>
+Our use of AI is documented in AI_USE_LOG.md. AI is mainly used to explain unfamiliar concepts, facilitate feature design and critique code. \
+AI_USE_LOG.md is verified and maintained by our Reviewer
