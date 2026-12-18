@@ -60,7 +60,7 @@ explain every line, and signs the log and this contract. We never give an AI too
 
 ## 8. Signatures
 
-- Signed: <full name>, <matric number>, <date>
+- Signed: Tey Xin Yi, A24CS0201, 15/12/2026
 - Signed: Najihah Binti Azhan Khan, A24CS0144, 17/12/2026
 - Signed: DASNEEM BANU BINTI HAJA, A24CS0066, 18/12/2026
 - Signed: ZARIFF BIN MOHAMMAD AZAM, A24CS0217, 17/12/2026

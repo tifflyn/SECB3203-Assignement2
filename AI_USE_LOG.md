@@ -4,27 +4,38 @@
 
 - Course: SECB3203
 - Assessment: Assignment 2
-- Student name: <full name>
-- Matric no: <matric>
+- Student name: Tey Xin Yi
+- Matric no: A24CS0201
 - Group ID: G04
-- AI level: <0, 1 or 2 - see the assessment brief>
-- Tools cited: <UTM format, e.g. OpenAI (2026). ChatGPT (GPT-5). Retrieved 12 October 2026 from https://chat.openai.com>
+- AI level: 2
+- Tools cited: Google (2026). Antigravity (Gemini). Retrieved 14 December 2026 from https://antigravity.google
 
 ## Declaration (tick exactly one)
 
 - [ ] NIL RETURN: I did not use any generative AI tool for this assessment.
-- [ ] I used AI. Every interaction that influenced my work is logged below. The log is true and complete.
+- [x] I used AI. Every interaction that influenced my work is logged below. The log is true and complete.
 
 ## Entry 1
 
-- Date: <Date and time of the interaction>
-- Tool: <Tool name, version, access date and URL (UTM citation format)>
-- Purpose: <One of: explain, hint, review, debug, generate-code, generate-text, tests-plan, other>
-- Prompt: <The exact prompt you typed (paste it)>
-- Output: <What the AI gave back, in 1 to 3 lines (attach the full text if you used it)>
-- Verified by: <How you checked it: ran pytest, read the docs, compared with data, asked lecturer>
-- My change: <What you accepted, rejected or rewrote, and why>
-- Used in: <File and function, or report section, where it ended up (or 'not used')>
+- Date: 14/12/2026, 22:56
+- Tool: Google (2026). Antigravity (Gemini). Retrieved 14 December 2026 from https://antigravity.google
+- Purpose: generate-code
+- Prompt: Complete my part of the code as member 1 and explain why write that funciton in that way.(attached Assignment 2 Task Distribution & Team Guide.pdf and SECB3203_assignment2_student.docx)
+- Output: Implemented Member 1's core functions (`gene_columns`, `clean_expression`, `ExpressionDataset.__init__`, `_validate_table`, `from_raw`, read-only properties, `__len__`, `__repr__`, `matrix`) in `src/a2_expression.py`, drafted 22 unit tests in `tests/test_a2_expression.py`, and explained the rationale behind each function and design decision.
+- Verified by: Ran `python -m pytest tests/test_a2_expression.py -v` (22 passed), `python -m pytest tests/test_visible.py -k "clean_expression or dataset" -v` (3 passed), `ruff check src tests/test_a2_expression.py` (0 issues), and checked G04 cleaning log output against `data/expression_raw.csv` (`rows_in=41, rows_out=39, duplicates_removed=1, invalid_removed=1, missing_filled=3`).
+- My change: Reviewed every function against the assignment specification and docstrings, confirmed no other members' stubs or read-only `data/` files were modified, and studied the explanations to defend each line in the Q&A.
+- Used in: `src/a2_expression.py` (`gene_columns`, `clean_expression`, `ExpressionDataset` core) and `tests/test_a2_expression.py`
+
+## Entry 2
+
+- Date: 14/12/2026, 23:51
+- Tool: Google (2026). Antigravity (Gemini). Retrieved 14 December 2026 from https://antigravity.google
+- Purpose: hint
+- Prompt: what should i write for the role for the first two weeks in the groupcontract
+- Output: Suggested mapping the 4-member task split onto the roles listed in Section 2 of `GROUP_CONTRACT.md` (Coordinator, Reviewer, Tester, Analyst) and drafting a cyclic two-week role rotation rule.
+- Verified by: Checked against Section 2 of `GROUP_CONTRACT.md` and the Assignment 2 Task Distribution guide.
+- My change: Adapted the Coordinator role description and cyclic rotation rule into `GROUP_CONTRACT.md` with teammates' agreed details.
+- Used in: `GROUP_CONTRACT.md` (Sections 1 and 2)
 
 <!-- Copy the whole 'Entry' block for each extra interaction: ## Entry 2, ## Entry 3 ... -->
 
@@ -43,7 +54,7 @@
 ## Declaration (tick exactly one)
 
 - [ ] NIL RETURN: I did not use any generative AI tool for this assessment.
-- [/] I used AI. Every interaction that influenced my work is logged below. The log is true and complete.
+- [x] I used AI. Every interaction that influenced my work is logged below. The log is true and complete.
 
 ## Entry 1
 
