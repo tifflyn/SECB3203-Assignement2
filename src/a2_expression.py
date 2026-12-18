@@ -198,7 +198,14 @@ class ExpressionDataset:
 
     def cpm(self) -> "ExpressionDataset":
         """Counts per million, per sample. Needs scale 'raw'; ValueError if a sample total is 0."""
-        raise NotImplementedError("TODO: implement cpm")
+        if self._scale != "raw":
+            raise ValueError(f"cpm() requires scale 'raw', got {self._scale!r}")
+        mat = self.matrix()     #return shape (genes, samples)
+        lib_sizes = mat.sum(axis=0, keepdims=True)  #shape (1, samples)
+        if np.any(lib_sizes == 0):
+            raise ValueError("cannot compute CPM when a sample has a total count of 0")
+        values = (mat / lib_sizes) * CPM_FACTOR
+        return self._rebuild(values, scale="cpm")
 
     def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset":
         """log2(value + pseudocount). Needs scale 'raw' or 'cpm'; pseudocount must be > 0."""
@@ -284,7 +291,6 @@ class ExpressionDataset:
         columns= [by]
         for gene in self._genes:
             columns.extend([f"{gene}_mean", f"{gene}_std", f"{gene}_count"])
-        
         return pd.DataFrame(rows, columns= columns)
 
     def rank_genes(self, top_n: int | None = None) -> pd.DataFrame:
