@@ -5,7 +5,7 @@
 - Group ID: G04
 - Member 1: Tey Xin Yi, A24CS0201, Coordinator (repository setup, task tracking, and Cleaning & Dataset Core Lead)
 - Member 2: Najihah Binti Azhan Khan, A24CS0144 Reviewer (code review, shared AI_USE_LOG.md, and Metadata & Summaries Lead)
-- Member 3: <full name>, <matric number>, Tester (pytest/ruff verification and NumPy Normalisation Lead)
+- Member 3: Dasneem Banu Binti Haja, A24CS0066, Tester (pytest/ruff verification and NumPy Normalisation Lead)
 - Member 4: ZARIFF BIN MOHAMMAD AZAM, A24CS0217, Analyst (pipeline/results verification, README, and Ranking & Export Lead)
 
 ## 2. Roles
@@ -62,5 +62,5 @@ explain every line, and signs the log and this contract. We never give an AI too
 
 - Signed: <full name>, <matric number>, <date>
 - Signed: Najihah Binti Azhan Khan, A24CS0144, 17/12/2026
-- Signed: <full name>, <matric number>, <date>
+- Signed: DASNEEM BANU BINTI HAJA, A24CS0066, 18/12/2026
 - Signed: ZARIFF BIN MOHAMMAD AZAM, A24CS0217, 17/12/2026
