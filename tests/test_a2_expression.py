@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from a2_expression import ExpressionDataset, clean_expression, gene_columns
+from a2_expression import ExpressionDataset, clean_expression, counts_to_dataset, gene_columns
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -209,7 +209,6 @@ def test_from_raw_cleans_group_dataset():
 # ---------------------------------------------------------------------------
 # Member 2 Codes
 # ---------------------------------------------------------------------------
-from src.a2_expression import ExpressionDataset, clean_expression
 
 
 def _member1_valid_table() -> pd.DataFrame:
@@ -278,3 +277,172 @@ def test_clean_expression_does_not_mutate_raw():
     assert log["rows_in"] == 3
     assert log["duplicates_removed"] == 1
     assert list(cleaned["sample"]) == ["S1", "S2"]
+
+
+# ---------------------------------------------------------------------------
+# Member 3: NumPy Normalisation & Filtering Tests
+# ---------------------------------------------------------------------------
+
+
+def _member3_raw_table() -> pd.DataFrame:
+    """Return a small raw DataFrame with 4 samples, 2 normal genes, and 1 constant gene."""
+    return pd.DataFrame(
+        {
+            "sample": ["S1", "S2", "S3", "S4"],
+            "condition": ["control", "control", "treated", "treated"],
+            "gene_A": [10.0, 30.0, 50.0, 70.0],
+            "gene_B": [90.0, 70.0, 50.0, 30.0],
+            "gene_const": [5.0, 5.0, 5.0, 5.0],  # zero-variance gene
+        }
+    )
+
+
+def test_cpm_normalisation_and_immutability():
+    # Create a raw dataset and snapshot its matrix before normalisation.
+    ds = ExpressionDataset(_member3_raw_table(), scale="raw")
+    original_matrix = ds.matrix().copy()
+
+    cpm_ds = ds.cpm()
+
+    # Verify new scale is 'cpm' and original dataset is unchanged.
+    assert cpm_ds.scale == "cpm"
+    assert ds.scale == "raw"
+    np.testing.assert_array_equal(ds.matrix(), original_matrix)
+
+    # Verify every sample column sums to 1,000,000.
+    col_sums = cpm_ds.matrix().sum(axis=0)
+    np.testing.assert_allclose(col_sums, np.full(4, 1_000_000.0))
+
+    # handcalculated check for S1 sample (total = 10 + 90 + 5 = 105)
+    np.testing.assert_allclose(cpm_ds.matrix()[0, 0], (10.0 / 105.0) * 1_000_000.0)
+    np.testing.assert_allclose(cpm_ds.matrix()[1, 0], (90.0 / 105.0) * 1_000_000.0)
+
+    # A sample with total count of 0 must raise ValueError.
+    zero_df = pd.DataFrame(
+        {
+            "sample": ["S1", "S2"],
+            "condition": ["control", "treated"],
+            "gene_A": [0.0, 10.0],
+        }
+    )
+    with pytest.raises(ValueError):
+        ExpressionDataset(zero_df, scale="raw").cpm()
+
+
+def test_log2_accuracy_and_pseudocount_validation():
+    ds = ExpressionDataset(_member3_raw_table(), scale="raw")
+
+    # Verify vectorised log2(value + pseudocount) matches expected values.
+    logged = ds.log2(pseudocount=1.0)
+    assert logged.scale == "log2"
+    expected = np.log2(ds.matrix() + 1.0)
+    np.testing.assert_allclose(logged.matrix(), expected)
+
+    # Non-positive pseudocounts must raise ValueError.
+    with pytest.raises(ValueError):
+        ds.log2(pseudocount=0.0)
+    with pytest.raises(ValueError):
+        ds.log2(pseudocount=-0.5)
+
+
+def test_zscore_values_and_zero_variance_gene():
+    ds = ExpressionDataset(_member3_raw_table(), scale="raw")
+    z_ds = ds.zscore()
+
+    assert z_ds.scale == "zscore"
+    mat = z_ds.matrix()
+
+    # Non-constant gene (row 0) should have mean 0.0 and population std (ddof=0) 1.0.
+    np.testing.assert_allclose(mat[0].mean(), 0.0, atol=1e-12)
+    np.testing.assert_allclose(mat[0].std(ddof=0), 1.0, atol=1e-12)
+
+    #handcalculated check for GENE_A
+    expected_gene_a = np.array([-30.0, -10.0, 10.0, 30.0]) / np.sqrt(500.0)
+    np.testing.assert_allclose(mat[0], expected_gene_a, atol=1e-12)
+
+    # Constant gene (gene_const, row 2) must become all 0.0 (not NaN).
+    np.testing.assert_array_equal(mat[2], np.zeros(4))
+
+
+def test_scale_state_transition_errors():
+    raw = ExpressionDataset(_member3_raw_table(), scale="raw")
+    cpm = raw.cpm()
+    logged = cpm.log2(pseudocount=1.0)
+    z = logged.zscore()
+
+    # cpm() requires scale 'raw'.
+    with pytest.raises(ValueError):
+        cpm.cpm()
+    with pytest.raises(ValueError):
+        logged.cpm()
+
+    # log2() requires scale 'raw' or 'cpm'.
+    with pytest.raises(ValueError):
+        logged.log2()
+    with pytest.raises(ValueError):
+        z.log2()
+
+    # zscore() cannot be applied to an already z-scored dataset.
+    with pytest.raises(ValueError):
+        z.zscore()
+
+    # filter_genes() requires scale 'raw'.
+    with pytest.raises(ValueError):
+        cpm.filter_genes(min_cpm=100, min_samples=1)
+
+
+def test_filter_genes_thresholds_and_errors():
+    df = pd.DataFrame(
+        {
+            "sample": ["S1", "S2", "S3", "S4"],
+            "condition": ["control", "control", "treated", "treated"],
+            "gene_high": [990.0, 990.0, 990.0, 990.0],  # CPM = 990,000 in all 4 samples
+            "gene_low": [10.0, 10.0, 10.0, 10.0],  # CPM = 10,000 in all 4 samples
+        }
+    )
+    ds = ExpressionDataset(df, scale="raw")
+
+    # Keep genes with CPM >= 500,000 in at least 3 samples -> only gene_high passes with raw values.
+    kept = ds.filter_genes(min_cpm=500_000, min_samples=3)
+    assert kept.scale == "raw"
+    assert kept.genes == ["gene_high"]
+    np.testing.assert_array_equal(kept.matrix(), np.array([[990.0, 990.0, 990.0, 990.0]]))
+
+    # Invalid min_samples (< 1 or > number of samples) must raise ValueError.
+    with pytest.raises(ValueError):
+        ds.filter_genes(min_cpm=100, min_samples=0)
+    with pytest.raises(ValueError):
+        ds.filter_genes(min_cpm=100, min_samples=5)
+
+    # Raising ValueError when no gene passes the threshold.
+    with pytest.raises(ValueError):
+        ds.filter_genes(min_cpm=1_000_000, min_samples=1)
+
+
+def test_counts_to_dataset_valid_and_invalid():
+    counts = pd.DataFrame(
+        {
+            "gene": ["gene_01", "gene_02"],
+            "S01": [10, 20],
+            "S02": [30, 40],
+            "S03": [50, 60],
+            "S04": [70, 80],
+        }
+    )
+    ds = counts_to_dataset(counts)
+
+    # Verify transposition and automatic control/treated split.
+    assert ds.scale == "raw"
+    assert ds.samples == ["S01", "S02", "S03", "S04"]
+    assert ds.genes == ["gene_01", "gene_02"]
+    assert list(ds.table["condition"]) == ["control", "control", "treated", "treated"]
+
+    # Missing 'gene' column must raise ValueError.
+    with pytest.raises(ValueError):
+        counts_to_dataset(counts.drop(columns=["gene"]))
+
+    # Gene name not starting with 'gene_' must raise ValueError.
+    bad_counts = counts.copy()
+    bad_counts["gene"] = ["bad_01", "gene_02"]
+    with pytest.raises(ValueError):
+        counts_to_dataset(bad_counts)
