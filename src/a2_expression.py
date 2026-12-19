@@ -476,7 +476,13 @@ def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
 
 def export_ranking(ranking: pd.DataFrame, path, decimals: int = 4) -> Path:
     """Write a ranking table to CSV: numbers rounded to `decimals`, no index, parents created."""
-    raise NotImplementedError("TODO: implement export_ranking")
+    if not isinstance(ranking, pd.DataFrame):
+        raise TypeError("ranking must be a pandas DataFrame")
+    out_path = Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    # round() only touches numeric columns, so 'gene' stays as text; the input is not modified.
+    ranking.round(decimals).to_csv(out_path, index=False)
+    return out_path
 
 
 def load_params(path) -> dict:
