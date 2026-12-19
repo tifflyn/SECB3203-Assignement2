@@ -14,6 +14,9 @@ Which ONE cleaning decision could change the results most (for example how dupli
 From results/group_summary.csv: which gene differs most between treated and control (difference of the two group means)?
 Give the two means and the difference. Then look at results/group_summary_batch.csv: do the batches look balanced? What would you check next?
 
+ANSWER:
+From group_summary.csv, gene_D differs the most between trated and control: the treated mean is 4.6048 (n=21) and the control mean is 6.2056 (n=18), giving a difference of -1.6008 (treated minus control or 1.6008 in absulote terms). By comparison, the other genes show much smaller shifts: gene_A is +0.1429, gene_B is -0.0023 and gene_C is -0.0952. In group_summary_batch.csv, the batches are not evenly balanced in sample size: B1 has 14 samples, B2 has 9 and B3 has 16. Means also vary across batches for some genes (for example, gene_A averages 9.3333 in B2 versus 8.5357 in B1 and 8.5125 in B3 while gene_B rises from 5.775 in B1 to 6.4875 in B3). Next, I would cross tabulate batch against condition to check for confounding and inspect per-gene distributions for outliners. Compared with the 4 per group counts table, having 18 to 21 samples per group makes these group means much less sensitivve to a single noisy replicate thoough batch imbalance still needs to be checked before drawing strong conclusions.
+
 ## 3. The counts pipeline
 
 Give the number of genes before and after your CPM filter (min_cpm and min_samples from your params). Why do we filter low-count genes before ranking?

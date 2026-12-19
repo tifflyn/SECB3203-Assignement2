@@ -67,6 +67,15 @@
 - My change: accepted the task as a checklist
 - Used in: AI_USE_LOG.md (and used as a planning checklist for src/a2_expression.py, tests/test_a2_expression.py, and docs/interpretation.md Part 2)
 
+## Entry 2
+- Date: 19/12/2026, 14:11
+- Tool: Google (2026). Gemini. Retrieved 18 December 2026 from https://gemini.google.com
+- Purpose: generate text
+- Prompt: I pasted question 2 in interpretation.md draft the answer for me
+- Output: Drafted a Markdown template for Part 2 of docs/interpretation.md covering the largest treated-vs-control mean difference, batch balance comparison, synthetic-data caveats, and next checks using placeholders where CSV outputs were not provided.
+- Verified by: Compared against the assignment's docs/interpretation.md requirements and synthetic-data honesty rules; will verify exact numbers against results/group_summary.csv, results/group_summary_batch.csv, and data/sample_metadata.csv.
+- My change: Replaced placeholders with actual computed values from the CSVs and adjusted batch-balance wording to match the observed counts and spread.
+- Used in: docs/interpretation.md
 <!-- Copy the whole 'Entry' block for each extra interaction: ## Entry 2, ## Entry 3 ... -->
 
 # AI USE LOG - Member 3 - DASNEEM BANU
