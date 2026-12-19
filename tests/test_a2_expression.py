@@ -3,13 +3,20 @@
 Member 1 tests: gene_columns, clean_expression, and ExpressionDataset core
 (validation, from_raw, read-only properties, __len__, __repr__, matrix, immutability).
 """
+import math
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from a2_expression import ExpressionDataset, clean_expression, counts_to_dataset, gene_columns
+from a2_expression import (
+    ExpressionDataset,
+    clean_expression,
+    counts_to_dataset,
+    export_ranking,
+    gene_columns,
+)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -446,3 +453,133 @@ def test_counts_to_dataset_valid_and_invalid():
     bad_counts["gene"] = ["bad_01", "gene_02"]
     with pytest.raises(ValueError):
         counts_to_dataset(bad_counts)
+
+# ---------------------------------------------------------------------------
+# Member 4: Ranking & Export Tests
+# ---------------------------------------------------------------------------
+
+
+def _member4_table() -> pd.DataFrame:
+    """Tiny table (2 control + 2 treated) whose Welch statistics can be worked out by hand.
+
+    gene_A: control [2, 4] (mean 3, var 2),  treated [6, 10] (mean 8, var 8)
+            t = (8 - 3) / sqrt(8/2 + 2/2) = 5 / sqrt(5) = sqrt(5);  log2FC = log2(8/3)
+    gene_B: mirror image of gene_A, so t = -sqrt(5) and log2FC = log2(3/8)
+    gene_C: every value is 5 -> standard error is 0, so t must be 0.0 and log2FC = log2(1) = 0
+    """
+    return pd.DataFrame(
+        {
+            "sample": ["S1", "S2", "S3", "S4"],
+            "condition": ["control", "control", "treated", "treated"],
+            "gene_Z": [2.0, 4.0, 6.0, 10.0],  # same numbers as gene_A, placed in an earlier column
+            "gene_A": [2.0, 4.0, 6.0, 10.0],
+            "gene_B": [6.0, 10.0, 2.0, 4.0],
+            "gene_C": [5.0, 5.0, 5.0, 5.0],
+        }
+    )
+
+
+def test_rank_genes_hand_checked_fold_change_and_welch_t():
+    ranking = ExpressionDataset(_member4_table()).rank_genes()
+    by_gene = ranking.set_index("gene")
+
+    assert list(ranking.columns) == [
+        "rank", "gene", "mean_treated", "mean_control", "log2_fold_change", "t_stat",
+    ]
+
+    # gene_A worked out by hand: means 8 and 3, t = sqrt(5), log2FC = log2(8/3).
+    assert by_gene.loc["gene_A", "mean_treated"] == pytest.approx(8.0)
+    assert by_gene.loc["gene_A", "mean_control"] == pytest.approx(3.0)
+    assert by_gene.loc["gene_A", "t_stat"] == pytest.approx(math.sqrt(5.0))
+    assert by_gene.loc["gene_A", "log2_fold_change"] == pytest.approx(math.log2(8.0 / 3.0))
+
+    # gene_B is the mirror image: the sign flips, the size stays the same.
+    assert by_gene.loc["gene_B", "t_stat"] == pytest.approx(-math.sqrt(5.0))
+    assert by_gene.loc["gene_B", "log2_fold_change"] == pytest.approx(math.log2(3.0 / 8.0))
+
+    # gene_C has no variance at all: t is defined as 0.0 (not NaN or inf) and the ratio is 1.
+    assert by_gene.loc["gene_C", "t_stat"] == 0.0
+    assert by_gene.loc["gene_C", "log2_fold_change"] == pytest.approx(0.0)
+
+
+def test_rank_genes_orders_by_abs_t_with_alphabetical_tie_break_and_top_n():
+    ds = ExpressionDataset(_member4_table())
+    ranking = ds.rank_genes()
+
+    # gene_Z, gene_A and gene_B all have |t| = sqrt(5); ties go A-Z, the zero-t gene is last.
+    assert list(ranking["gene"]) == ["gene_A", "gene_B", "gene_Z", "gene_C"]
+    assert list(ranking["rank"]) == [1, 2, 3, 4]
+
+    top2 = ds.rank_genes(top_n=2)
+    assert list(top2["gene"]) == ["gene_A", "gene_B"]
+    assert list(top2["rank"]) == [1, 2]
+    assert list(top2.index) == [0, 1]
+
+    # top_n larger than the number of genes just returns every gene.
+    assert len(ds.rank_genes(top_n=100)) == 4
+
+
+def test_rank_genes_uses_difference_of_means_on_log2_scale():
+    ds = ExpressionDataset(_member4_table(), scale="log2")
+    by_gene = ds.rank_genes().set_index("gene")
+    # On a log scale the fold change is mean_treated - mean_control (no further log).
+    assert by_gene.loc["gene_A", "log2_fold_change"] == pytest.approx(5.0)
+    assert by_gene.loc["gene_B", "log2_fold_change"] == pytest.approx(-5.0)
+
+
+def test_rank_genes_rejects_zscore_and_bad_arguments():
+    zscored = ExpressionDataset(_member4_table(), scale="zscore")
+    with pytest.raises(ValueError):
+        zscored.rank_genes()
+
+    ds = ExpressionDataset(_member4_table())
+    with pytest.raises(ValueError):
+        ds.rank_genes(top_n=0)
+    with pytest.raises(ValueError):
+        ds.rank_genes(top_n=-3)
+
+    # Only one treated sample -> variance (ddof=1) is undefined.
+    one_treated = _member4_table().iloc[[0, 1, 2]]
+    with pytest.raises(ValueError):
+        ExpressionDataset(one_treated).rank_genes()
+
+    # A group mean of 0 makes the ratio meaningless on raw/cpm scales.
+    zero_mean = _member4_table().assign(gene_C=[0.0, 0.0, 5.0, 5.0])
+    with pytest.raises(ValueError):
+        ExpressionDataset(zero_mean).rank_genes()
+
+
+def test_rank_genes_does_not_change_the_dataset():
+    ds = ExpressionDataset(_member4_table())
+    before = ds.table
+    ds.rank_genes()
+    pd.testing.assert_frame_equal(ds.table, before)
+    assert ds.scale == "raw"
+
+
+def test_export_ranking_writes_rounded_csv_and_creates_folders(tmp_path):
+    ranking = ExpressionDataset(_member4_table()).rank_genes()
+    snapshot = ranking.copy(deep=True)
+    out = tmp_path / "nested" / "results" / "ranking.csv"
+
+    returned = export_ranking(ranking, out, decimals=2)
+
+    assert returned == out
+    assert out.exists()
+    pd.testing.assert_frame_equal(ranking, snapshot)  # input table is not rounded in place
+
+    written = pd.read_csv(out)
+    assert list(written.columns) == list(ranking.columns)  # no index column was written
+    assert len(written) == 4
+    assert list(written["gene"]) == ["gene_A", "gene_B", "gene_Z", "gene_C"]
+    assert written.loc[0, "t_stat"] == pytest.approx(2.24)  # sqrt(5) = 2.2360... rounded to 2 dp
+    assert written.loc[0, "log2_fold_change"] == pytest.approx(1.42)  # log2(8/3) = 1.4150...
+
+
+def test_export_ranking_default_decimals_and_type_check(tmp_path):
+    ranking = ExpressionDataset(_member4_table()).rank_genes()
+    out = export_ranking(ranking, tmp_path / "r.csv")  # default is 4 decimals
+    assert pd.read_csv(out).loc[0, "t_stat"] == pytest.approx(2.2361)
+
+    with pytest.raises(TypeError):
+        export_ranking({"gene": ["gene_A"]}, tmp_path / "bad.csv")  # type: ignore[arg-type]
