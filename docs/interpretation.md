@@ -37,14 +37,19 @@ Because the counts dataset only has **4 samples per group** (8 samples total), s
 
 ## 4. A large fold change with few samples
 
-Your counts data have only 4 samples per group. Your top gene has a large log2 fold change.
-What does that tell you, and what does it NOT tell you? Mention (a) how stable a mean of 4 values is, (b) what the t-statistic adds,
-(c) why a p-value and a correction for many genes are not in this toolkit and why that matters, and (d) what you would do next.
+Our top counts gene, gene_20, has a log2 fold change of 1.68, about a 3.2-fold increase, and a Welch t of 38.47. In this dataset the difference between the group means is large compared with the spread inside the groups, with a standard error about 0.44. It does not show that the treatment really changes the gene, because a mean of only 4 values is unstable. Eeach sample carries 25% of the group's weight, and one unusual sample can move both the mean and the variance. The t-statistic adds what the fold change ignores, namely the variability, but it is only a score. Therefore, turning it into evidence needs a p-value from the t-distribution with very few degrees of freedom, which this toolkit does not compute because we may not use SciPy. We also ranked 19 genes, and with that many, some will look impressive by chance, so a correction for many genes matters and is missing too. Next I would check the raw counts of gene_20 for an outlier, compute Welch p-values with a correction, and repeat the experiment with more samples per group.
 
 ## 5. Two tables, two answers
 
-The cleaned expression table has many more samples per group than the counts table. How should that change how much you trust each ranking?
+The cleaned expression table has 18 control and 21 treated samples, while the counts table has 4 per group, so the expression means are much more stable. The standard error shrinks with the square root of the sample size. The Welch degrees of freedom can reach about 37 instead of at most 6. This means a t-statistic from the expression table, such as gene_D at -4.44, can be stronger evidence than a larger t from the counts table, such as gene_16 at -5.86, and the expression ranking is more trusted. More samples do not fix every problem, as the batches are unbalanced (14, 9 and 16 samples), I have not checked whether batch is mixed up with condition, and 3 missing values were filled with medians during cleaning. The two tables also contain different genes (gene_A to gene_D versus gene_01 to gene_20), so one ranking cannot confirm the other.
 
 ## 6. Limits of this work
 
-Name at least two limits (data, method, code) and one thing a reviewer should NOT conclude from your results.
+Data: \
+all data are synthetic, the counts table has only 4 samples per group, and the expression table covers only 4 genes. \
+Method: \
+the ranking has no p-values and no correction for testing many genes, and our CPM filter (min_cpm = 10000 in at least 8 samples) requires a gene to pass in all 8 samples, which is strict. \
+Code: \
+the toolkit only handles the control versus treated design, and cleaning fills missing values with the gene median, which slightly reduces variation. 
+
+A reviewer should NOT conclude that gene_20 is truly up-regulated by the treatment or that any gene has a biological role, because a ranking of synthetic data is a teaching exercise and not a test.
