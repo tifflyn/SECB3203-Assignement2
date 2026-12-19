@@ -364,7 +364,66 @@ class ExpressionDataset:
             ValueError: if scale is 'zscore', a group has fewer than 2 samples, top_n < 1,
                 or a group mean is not positive when a ratio is needed.
         """
-        raise NotImplementedError("TODO: implement rank_genes")
+        if self._scale == "zscore":
+            raise ValueError("rank_genes() cannot be used when scale is 'zscore'")
+        if top_n is not None and top_n < 1:
+            raise ValueError(f"top_n must be at least 1, got {top_n!r}")
+
+        # Split the samples (columns of the genes x samples matrix) into the two groups.
+        conditions = self._table["condition"].to_numpy()
+        treated_mask = conditions == "treated"
+        control_mask = conditions == "control"
+        n_t = int(treated_mask.sum())
+        n_c = int(control_mask.sum())
+        if n_t < 2 or n_c < 2:
+            raise ValueError(
+                f"each group needs at least 2 samples (treated={n_t}, control={n_c})"
+            )
+
+        mat = self.matrix()  # shape (genes, samples)
+        treated = mat[:, treated_mask]
+        control = mat[:, control_mask]
+
+        # Group means and sample variances (ddof=1), one value per gene.
+        mean_t = treated.mean(axis=1)
+        mean_c = control.mean(axis=1)
+        var_t = treated.var(axis=1, ddof=1)
+        var_c = control.var(axis=1, ddof=1)
+
+        # Welch t-statistic; where the standard error is 0 the statistic is defined as 0.0.
+        diff = mean_t - mean_c
+        std_err = np.sqrt(var_t / n_t + var_c / n_c)
+        t_stat = np.zeros_like(diff, dtype=float)
+        np.divide(diff, std_err, out=t_stat, where=std_err != 0)
+
+        # Fold change: already on a log scale -> subtract; otherwise take log2 of the ratio.
+        if self._scale == "log2":
+            log2_fc = diff
+        else:
+            if np.any(mean_t <= 0) or np.any(mean_c <= 0):
+                raise ValueError("group means must be positive to compute a fold change ratio")
+            log2_fc = np.log2(mean_t / mean_c)
+
+        # Largest |t| first; exact ties are broken by gene name (A-Z).
+        result = pd.DataFrame(
+            {
+                "gene": self._genes,
+                "mean_treated": mean_t,
+                "mean_control": mean_c,
+                "log2_fold_change": log2_fc,
+                "t_stat": t_stat,
+            }
+        )
+        result["_abs_t"] = result["t_stat"].abs()
+        result = result.sort_values(
+            by=["_abs_t", "gene"], ascending=[False, True], kind="mergesort"
+        ).drop(columns="_abs_t")
+        if top_n is not None:
+            result = result.head(top_n)
+
+        result = result.reset_index(drop=True)
+        result.insert(0, "rank", np.arange(1, len(result) + 1))
+        return result
 
     def to_csv(self, path) -> Path:
         """Write the table to a CSV file (no index column); parent folders are created."""
