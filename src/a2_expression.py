@@ -302,17 +302,17 @@ class ExpressionDataset:
             raise ValueError("metadata must contain a 'sample' column")
         if metadata["sample"].isna().any():
             raise ValueError("metadata 'sample' must not contain missing values")
-        if metadata["sample"].duplicated().anny():
+        if metadata["sample"].duplicated().any():
             raise ValueError("metadata must not contain duplicate sample ids")
 
         dataset_samples= self._table["sample"]
         meta_samples= set(metadata["sample"])
-        if not set(dataset_samples.issubset(meta_samples)):
+        if not set(dataset_samples).issubset(meta_samples):
             raise ValueError("metadata is missing one or more sample ids from the dataset")
 
         filtered_meta= metadata[metadata["sample"].isin(dataset_samples)].copy(deep=True)
         return pd.merge(
-            self.table, filtered_meta, on="sample", how="left", validate="on_to_one"
+            self.table, filtered_meta, on="sample", how="left", validate="one_to_one"
         )
 
     def group_summary(
@@ -345,6 +345,7 @@ class ExpressionDataset:
                 vals= subset[gene].to_numpy(dtype=float)
                 row[f"{gene}_mean"]= float(np.mean(vals))
                 row[f"{gene}_std"]= float(np.std(vals, ddof=1)) if len(vals) > 1 else np.nan
+                row[f"{gene}_count"] = int(len(vals))
             rows.append(row)
 
         columns= [by]
