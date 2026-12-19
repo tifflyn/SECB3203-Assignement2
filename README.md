@@ -13,7 +13,7 @@
 
 ## What this project does
 
-<Three or four sentences: what the toolkit cleans, what ExpressionDataset guarantees, what the pipeline writes.>
+The toolkit cleans a dirty expression table by standardising sample ids and condition labels, removing duplicate and invalid rows, and fills missing values with gene medians, then keeps a log of every change. ExpressionDataset guarantees a valid table, with unique samples, only control or treated conditions, numeric genes with no missing values, no negatives on raw scales, and never changes its data after creation. The pipeline merges sample metadata, summarises groups, filters and normalises a count matrix (CPM, log2, z-score), ranks genes by Welch t-statistic and log2 fold change, and writes six CSV files to results/.
 
 ## Set up
 
@@ -59,31 +59,31 @@ ruff check src
 
 ## Our parameters
 
-Our pseudocount, min_cpm, min_samples and top_n are in data/params.json (<write the values here>).
+Our pseudocount, min_cpm, min_samples and top_n are in data/params.json (pseudocount = 2.0, min_cpm = 10000, min_samples = 8, top_n = 3). \
 They are read by main() and passed to the methods; they are not typed into the methods.
 
 ## Design
 
-<Two or three sentences: why ExpressionDataset never changes its data, which methods return a new object, and
-which parts use NumPy and which use pandas.>
+`ExpressionDataset` copies tables in and out, and `cpm`, `log2`, `zscore` and `filter_genes` return new objects instead of changing the original, so earlier results can never change by accident. NumPy does the numeric work on the genes x samples matrix, including normalisation, z-scores and the Welch t-statistic in rank_genes, while pandas handles cleaning, merging, group summaries and CSV files.
 
 ## Results and interpretation
 
-From our design, the results are logged in docs/interpretation.md. 
-<Link to docs/interpretation.md and give the top gene of your counts ranking in one sentence.>
+Our results and what they do and do not mean are discussed in docs/interpretation.md. The top gene in our counts ranking is gene_20, with a log2 fold change of 1.68 and a Welch t-statistic of 38.47.
 
 ## Limitations
 
-<At least two honest limitations, for example: four samples per group, synthetic data, no p-values.>
+- The counts data have only 4 samples per group, so means and variances are unstable and one sample can change the ranking.
+- The toolkit gives no p-values and no correction for many genes, so the rankings are exploratory and are not proof that a gene is differentially expressed.
+- All data are synthetic teaching data, so nothing here describes a real experiment.
 
 ## Who did what
 
 | Member | Main contributions | Commits |
 |---|---|---|
-| TEY XIN YI | gene_colums(df), clean_expression(raw), ExpressionDataset constructor | X |
-| NAJIHAH KHAN | with_metadata(metadata), group_summary(by, metadata), to_csv(path) | X |
-| DASNEEM BANU | counts_to_dataset(counts), cpm(), log2(pseudocount), zscore(), filter_genes(min_cpm, min_samples) | X |
-| ZARIFF AZAM | rank_genes(top_n), export_ranking(ranking, path, decimals) | X |
+| TEY XIN YI | gene_colums(df), clean_expression(raw), ExpressionDataset constructor | 6 |
+| NAJIHAH KHAN | with_metadata(metadata), group_summary(by, metadata), to_csv(path) | 4 |
+| DASNEEM BANU | counts_to_dataset(counts), cpm(), log2(pseudocount), zscore(), filter_genes(min_cpm, min_samples) | 9 |
+| ZARIFF AZAM | rank_genes(top_n), export_ranking(ranking, path, decimals) | 10 |
 
 ## AI use
 
